@@ -21,6 +21,18 @@ The workflow in `.github/workflows/pages.yml` runs the tests, builds the site an
 
 The site goes live at `https://<your-username>.github.io/room-design/`.
 
+### Custom domain: roomcraft.chakera.uk (DNS on Cloudflare)
+
+The `CNAME` files (`public/CNAME` for the built site, `CNAME` at the root for branch deploys) tell GitHub Pages to serve the site at **roomcraft.chakera.uk**. To finish the setup:
+
+1. **Cloudflare:** open chakera.uk → **DNS → Records → Add record**:
+   - Type `CNAME`, Name `roomcraft`, Target `naeemchakera.github.io`
+   - Proxy status **DNS only** (grey cloud) for now, so GitHub can check the domain and issue its HTTPS certificate.
+2. **GitHub:** in the repo, open **Settings → Pages → Custom domain**, enter `roomcraft.chakera.uk` and save. When the DNS check passes, tick **Enforce HTTPS** (the certificate can take up to an hour or so).
+3. **Optional, afterwards:** turn the Cloudflare proxy on (orange cloud) for caching. If you do, set **SSL/TLS → Overview** to **Full** so the two HTTPS hops don't loop.
+
+DNS changes usually show up within minutes on Cloudflare.
+
 ## How it works
 
 1. **Trace the room.** Tap the corners on the grid. Lines snap to right angles and the first corner closes the shape. Then drag corners, drag the dot on a wall to push the whole wall, double-tap a wall to add a corner, or type exact lengths (`12' 6"`, `3.8 m`, `420cm`). You can also trace over a photo of a floor plan or a sketch, then use **Set scale** on one wall you know.
