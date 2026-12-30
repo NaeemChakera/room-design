@@ -168,6 +168,21 @@ class Layout {
     const scored = cands.map((c) => ({ c, s: scoreFn(c) })).filter((x) => Number.isFinite(x.s));
     if (!scored.length) return null;
     scored.sort((a, b) => b.s - a.s);
+    if (this.explore && !this.anchorPicked) {
+      // Exploring run: pick the main piece's spot from the best spot on each wall / stretch of wall,
+      // among those that are still good, so alternative layouts really differ.
+      this.anchorPicked = true;
+      const best = new Map();
+      for (const x of scored) {
+        const key = x.c.wall ? `${x.c.wall.i}:${Math.round((x.c.t ?? 0) / 1.2)}` : `${Math.round(x.c.box?.x ?? 0)}:${Math.round(x.c.box?.y ?? 0)}`;
+        if (!best.has(key)) best.set(key, x);
+      }
+      const spots = [...best.values()].filter((x) => x.s >= scored[0].s - 12);
+      const pick = spots[Math.floor(this.rand() * spots.length)];
+      this.score += pick.s;
+      return pick.c;
+    }
+    this.anchorPicked = true;
     const pool = Math.min(scored.length, 5);
     const idx = Math.floor(Math.pow(this.rand(), 3) * pool);
     const pick = scored[idx];
@@ -1331,6 +1346,7 @@ export function generateDesigns(room, opts) {
   const all = [];
   for (let k = 0; k < iterations; k++) {
     const L = new Layout(room, opts, makeRng(seed * 1000003 + k * 7919 + 13));
+    L.explore = k % 3 !== 0;
     template(L);
     L.evaluate();
     const d = L.toDesign();
@@ -1339,17 +1355,40 @@ export function generateDesigns(room, opts) {
     all.push(d);
   }
   all.sort((a, b) => b.score - a.score);
-  const seen = new Set();
+  for (const d of all) d.rating = ratingOf(d.metrics);
   const out = [];
+  const seen = new Set();
+  const best = all[0];
+  // Pass 1: one layout per distinct position of the main piece (bed, sofa, desk, table), if it's still a good layout.
+  const anchors = new Set();
   for (const d of all) {
-    const s = signature(d);
-    if (seen.has(s)) continue;
-    seen.add(s);
+    const a = anchorKey(d);
+    if (!a || anchors.has(a)) continue;
+    if (out.length && d.rating < best.rating - 12) continue;
+    anchors.add(a);
+    seen.add(signature(d));
     out.push(d);
     if (out.length >= 4) break;
   }
-  for (const d of out) d.rating = ratingOf(d.metrics);
+  // Pass 2: fill up with layouts that differ in their other pieces.
+  for (const d of all) {
+    if (out.length >= 4) break;
+    const sg = signature(d);
+    if (seen.has(sg)) continue;
+    seen.add(sg);
+    out.push(d);
+  }
+  out.sort((a, b) => b.rating - a.rating || b.score - a.score);
   return out;
+}
+
+const MAIN_PIECES = ['sofa', 'loveseat', 'bed', 'singleBed', 'desk', 'diningTable', 'roundTable'];
+/** Coarse position of the main piece: which spot and which way it faces (fixed furniture doesn't count). */
+function anchorKey(d) {
+  const a = d.items.find((i) => MAIN_PIECES.includes(i.type) && !i.fixed);
+  if (!a) return null;
+  const q = Math.round((((a.theta % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 2)) % 4;
+  return `${a.type}:${Math.round(a.x / 0.75)}:${Math.round(a.y / 0.75)}:${q}`;
 }
 
 /** 0–100 rating for display. */

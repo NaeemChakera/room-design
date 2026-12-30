@@ -149,3 +149,14 @@ test('no ceiling-hung plants', () => {
   const ex = generateDesigns(naeemBedroom(), { roomType: 'bedroom', style: 'boho', keep: true, iterations: 10 })[0];
   assert.ok(!ex.topItems.some((t) => t.type === 'plantHanging'));
 });
+
+test('alternative layouts move the main piece and are ordered by rating', () => {
+  for (const k of ['bed_primary', 'liv_std', 'office_std']) {
+    const p = PRESETS[k];
+    const ds = generateDesigns(p.make(), { roomType: p.roomType, style: 'scandinavian', iterations: 70 });
+    const main = ds.map((d) => d.items.find((i) => ['bed', 'sofa', 'loveseat', 'desk'].includes(i.type)));
+    const spots = new Set(main.map((a) => `${Math.round(a.x / 0.75)},${Math.round(a.y / 0.75)},${Math.round(a.theta / (Math.PI / 2))}`));
+    assert.ok(spots.size >= 3, `${k}: main piece in at least 3 different spots (${spots.size})`);
+    for (let i = 1; i < ds.length; i++) assert.ok(ds[i - 1].rating >= ds[i].rating, `${k}: best first`);
+  }
+});
